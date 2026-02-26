@@ -47,9 +47,9 @@ temp/
 tmp/
 *.tmp
 
-# Large model files (too large for GitHub >100MB)
-flask_server/model/*.h5
-flask_server/model/deepfake_saved_model/
+# Large model files - now tracked via Git LFS
+# flask_server/model/*.h5
+# flask_server/model/deepfake_saved_model/
 
 # Dataset (if downloaded locally)
 dataset/
