@@ -1,0 +1,364 @@
+{
+  "project": {
+    "name": "DeepFake Video Detection Extension",
+    "version": "1.0.0",
+    "description": "Chrome extension with CNN-based deepfake detection using EfficientNetB4",
+    "author": "DeepFake Detector Team",
+    "created_at": "2026-02-26"
+  },
+
+  "model": {
+    "architecture": {
+      "name": "DeepFake_Detector_EfficientNetB4",
+      "type": "Convolutional Neural Network (CNN)",
+      "base_model": "EfficientNetB4",
+      "base_model_source": "tensorflow.keras.applications",
+      "base_model_weights": "imagenet",
+      "input_shape": [224, 224, 3],
+      "output_shape": [1],
+      "output_activation": "sigmoid",
+      "total_parameters": 18716801,
+      "trainable_parameters": 1835393,
+      "non_trainable_parameters": 16881408
+    },
+    
+    "custom_layers": [
+      {"type": "GlobalAveragePooling2D", "name": "global_average_pooling2d"},
+      {"type": "Dense", "units": 512, "activation": "relu", "name": "dense"},
+      {"type": "BatchNormalization", "name": "batch_normalization"},
+      {"type": "Dropout", "rate": 0.5, "name": "dropout"},
+      {"type": "Dense", "units": 256, "activation": "relu", "name": "dense_1"},
+      {"type": "BatchNormalization", "name": "batch_normalization_1"},
+      {"type": "Dropout", "rate": 0.3, "name": "dropout_1"},
+      {"type": "Dense", "units": 1, "activation": "sigmoid", "name": "output"}
+    ],
+
+    "training": {
+      "optimizer": "Adam",
+      "learning_rate": 0.0001,
+      "loss_function": "binary_crossentropy",
+      "metrics": ["accuracy", "AUC", "Precision", "Recall"],
+      "epochs_trained": 16,
+      "batch_size": 32,
+      "validation_split": 0.2,
+      "data_augmentation": {
+        "enabled": true,
+        "techniques": ["rotation", "flipping", "zooming", "brightness_adjustment"]
+      },
+      "callbacks": [
+        {"name": "EarlyStopping", "monitor": "val_loss", "patience": 5},
+        {"name": "ReduceLROnPlateau", "monitor": "val_loss", "factor": 0.5, "patience": 3},
+        {"name": "ModelCheckpoint", "save_best_only": true}
+      ]
+    },
+
+    "performance": {
+      "training_accuracy": 0.5100,
+      "validation_accuracy": 0.5078,
+      "test_accuracy": 0.5078,
+      "test_auc": 0.5681,
+      "test_precision": 0.6923,
+      "test_recall": 0.0166,
+      "test_f1": 0.0324,
+      "note": "Model needs more training data and epochs for improved accuracy"
+    },
+
+    "saved_formats": {
+      "primary": "TensorFlow SavedModel (deepfake_saved_model/)",
+      "secondary": "H5 format (deepfake_model.h5)",
+      "config": "JSON (model_config.json)"
+    }
+  },
+
+  "processing_pipeline": {
+    "description": "End-to-end prediction flow from YouTube video to deepfake detection result",
+    
+    "steps": [
+      {
+        "step": 1,
+        "name": "Video Download",
+        "module": "yt-dlp",
+        "description": "Download YouTube video to temporary directory",
+        "input": "YouTube URL (e.g., https://www.youtube.com/watch?v=xxxx)",
+        "output": "MP4 video file in temp directory",
+        "error_handling": "Returns error if video is private/unavailable/restricted"
+      },
+      {
+        "step": 2,
+        "name": "Frame Extraction",
+        "module": "OpenCV (cv2)",
+        "description": "Extract evenly spaced frames from video",
+        "input": "Video file path",
+        "output": "List of frames as numpy arrays",
+        "parameters": {
+          "num_frames": 15,
+          "selection_method": "Linear interpolation across video length",
+          "configurable": true
+        }
+      },
+      {
+        "step": 3,
+        "name": "Frame Preprocessing",
+        "module": "OpenCV + NumPy",
+        "description": "Prepare frames for model inference",
+        "operations": [
+          {"operation": "Color conversion", "from": "BGR", "to": "RGB"},
+          {"operation": "Resize", "target_size": [224, 224]},
+          {"operation": "Normalization", "range": [0, 1], "formula": "pixel / 255.0"},
+          {"operation": "Batch dimension", "shape_change": "(H,W,C) -> (1,H,W,C)"}
+        ],
+        "output_shape": [1, 224, 224, 3]
+      },
+      {
+        "step": 4,
+        "name": "Model Inference",
+        "module": "TensorFlow/Keras",
+        "description": "Run prediction on each preprocessed frame",
+        "input": "Preprocessed frame tensor (1, 224, 224, 3)",
+        "output": "Prediction score (0-1)",
+        "interpretation": {
+          "score < 0.5": "Frame classified as REAL",
+          "score >= 0.5": "Frame classified as FAKE"
+        },
+        "method": {
+          "SavedModel": "model.serve(tf.constant(frame))",
+          "Keras": "model.predict(frame)"
+        }
+      },
+      {
+        "step": 5,
+        "name": "Prediction Aggregation",
+        "module": "Custom (utils.aggregate_predictions)",
+        "description": "Combine frame-level predictions into video-level result",
+        "algorithm": {
+          "method": "Majority Vote + Average Confidence",
+          "threshold": 0.5,
+          "configurable": true,
+          "formula": {
+            "fake_count": "count(score >= threshold)",
+            "real_count": "count(score < threshold)",
+            "prediction": "FAKE if fake_count > real_count else REAL",
+            "confidence": "mean(scores) if FAKE else (1 - mean(scores))"
+          }
+        },
+        "output": {
+          "prediction": "REAL or FAKE",
+          "confidence": "0.0 to 1.0",
+          "fake_frame_count": "integer",
+          "real_frame_count": "integer"
+        }
+      },
+      {
+        "step": 6,
+        "name": "Response Generation",
+        "module": "Flask",
+        "description": "Format and return JSON response",
+        "output_fields": [
+          "prediction",
+          "confidence",
+          "frames_analyzed",
+          "frame_scores",
+          "fake_frame_count",
+          "real_frame_count",
+          "processing_time_seconds",
+          "youtube_url"
+        ]
+      }
+    ],
+
+    "cleanup": {
+      "description": "Remove temporary files after processing",
+      "target": "Downloaded video and extracted frames",
+      "trigger": "After response generation or on error"
+    }
+  },
+
+  "api_endpoints": {
+    "base_url": "http://localhost:5000",
+    "configurable": true,
+    "config_location": "chrome_extension/config.js or options page",
+    
+    "endpoints": [
+      {
+        "path": "/health",
+        "method": "GET",
+        "description": "Health check and model status",
+        "request": null,
+        "response": {
+          "status": "ok",
+          "model_loaded": true,
+          "model_version": "1.0",
+          "timestamp": "ISO 8601 datetime",
+          "endpoints": {}
+        }
+      },
+      {
+        "path": "/predict/url",
+        "method": "POST",
+        "description": "Analyze YouTube video by URL",
+        "request": {
+          "content_type": "application/json",
+          "body": {
+            "youtube_url": "string (required)",
+            "num_frames": "integer (optional, default: 15)"
+          }
+        },
+        "response": {
+          "prediction": "REAL or FAKE",
+          "confidence": "float (0-1)",
+          "frames_analyzed": "integer",
+          "frame_scores": "array of floats",
+          "fake_frame_count": "integer",
+          "real_frame_count": "integer",
+          "processing_time_seconds": "float",
+          "youtube_url": "string"
+        }
+      },
+      {
+        "path": "/predict/upload",
+        "method": "POST",
+        "description": "Analyze uploaded video file",
+        "request": {
+          "content_type": "multipart/form-data",
+          "fields": {
+            "video": "file (required)",
+            "num_frames": "integer (optional, default: 15)"
+          }
+        },
+        "response": "Same as /predict/url"
+      }
+    ]
+  },
+
+  "chrome_extension": {
+    "manifest_version": 3,
+    "permissions": ["activeTab", "scripting", "storage"],
+    
+    "components": {
+      "background.js": {
+        "type": "Service Worker",
+        "responsibilities": [
+          "API communication",
+          "Result caching (chrome.storage.session)",
+          "Message routing",
+          "Badge management"
+        ]
+      },
+      "content.js": {
+        "type": "Content Script",
+        "target_pages": ["youtube.com/watch*"],
+        "responsibilities": [
+          "Video detection",
+          "Badge injection on video player",
+          "SPA navigation handling"
+        ]
+      },
+      "popup.js": {
+        "type": "Popup Script",
+        "responsibilities": [
+          "UI management",
+          "Server status display",
+          "Result visualization",
+          "Re-analyze trigger"
+        ]
+      },
+      "config.js": {
+        "type": "Configuration Module",
+        "responsibilities": [
+          "Centralized config storage",
+          "No hardcoded values",
+          "User-configurable via options page"
+        ]
+      },
+      "options.html": {
+        "type": "Options Page",
+        "configurable_settings": [
+          "API Base URL",
+          "API Timeout",
+          "Health Check Interval"
+        ]
+      }
+    },
+
+    "workflow": [
+      "User navigates to YouTube video",
+      "content.js detects video, shows 'Click to Scan' badge",
+      "User clicks extension popup",
+      "popup.js calls Flask API directly (/predict/url)",
+      "Server downloads video, extracts frames, runs model",
+      "Server returns prediction result",
+      "popup.js displays result (REAL/FAKE with confidence)",
+      "Result cached in chrome.storage.session",
+      "content.js updates badge with result"
+    ]
+  },
+
+  "configuration": {
+    "description": "All configurable values (no hardcoding)",
+    "locations": {
+      "extension": "chrome_extension/config.js",
+      "server": "flask_server/app.py (top section)",
+      "model": "flask_server/model/model_config.json"
+    },
+    
+    "configurable_values": {
+      "extension": {
+        "API_BASE_URL": "http://localhost:5000",
+        "API_TIMEOUT": 300000,
+        "HEALTH_CHECK_INTERVAL": 30000,
+        "POLL_INTERVAL": 1000,
+        "CACHE_DURATION": 3600000
+      },
+      "server": {
+        "PORT": 5000,
+        "DEBUG": false,
+        "MAX_CONTENT_LENGTH": "500MB",
+        "REQUEST_TIMEOUT": 30
+      },
+      "processing": {
+        "DEFAULT_NUM_FRAMES": 15,
+        "DEFAULT_THRESHOLD": 0.5,
+        "DEFAULT_IMAGE_SIZE": [224, 224]
+      }
+    }
+  },
+
+  "testing": {
+    "sample_prediction": {
+      "test_video": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "result": {
+        "prediction": "REAL",
+        "confidence": 0.5762,
+        "frames_analyzed": 15,
+        "frame_scores": [0.4126, 0.3988, 0.3808, 0.4116, 0.4418, 0.4089, 0.4793, 0.3979, 0.4368, 0.4677, 0.4404, 0.4279, 0.4423, 0.3974, 0.4126],
+        "fake_frame_count": 0,
+        "real_frame_count": 15,
+        "processing_time_seconds": 5.23
+      },
+      "interpretation": "All 15 frames scored below 0.5 threshold, indicating REAL video with 57.62% confidence"
+    }
+  },
+
+  "files_structure": {
+    "flask_server/": {
+      "app.py": "Main Flask application",
+      "utils.py": "Utility functions (frame extraction, prediction aggregation)",
+      "model/": {
+        "deepfake_saved_model/": "TF SavedModel format (primary)",
+        "deepfake_model.h5": "H5 format (fallback)",
+        "model_config.json": "Model configuration and metrics"
+      }
+    },
+    "chrome_extension/": {
+      "manifest.json": "Extension manifest (MV3)",
+      "background.js": "Service worker",
+      "content.js": "YouTube page content script",
+      "popup.html/js": "Extension popup UI",
+      "config.js": "Centralized configuration",
+      "options.html/js": "Settings page"
+    },
+    "notebook/": {
+      "main.ipynb": "Training notebook with full pipeline"
+    }
+  }
+}

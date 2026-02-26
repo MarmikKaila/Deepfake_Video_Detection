@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeepFake Detector - Settings</title>
+  <style>
+    :root {
+      --bg-primary: #1a1a2e;
+      --bg-secondary: #16213e;
+      --bg-card: #0f3460;
+      --accent: #e94560;
+      --success: #2ecc71;
+      --error: #e74c3c;
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0a0;
+      --border-radius: 8px;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding: 40px;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .header-icon {
+      font-size: 32px;
+    }
+
+    .header p {
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .section {
+      background: var(--bg-secondary);
+      border-radius: var(--border-radius);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: var(--text-secondary);
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: var(--border-radius);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .form-group input::placeholder {
+      color: var(--text-secondary);
+      opacity: 0.6;
+    }
+
+    .form-help {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: var(--border-radius);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #ff6b6b;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255,255,255,0.1);
+    }
+
+    .btn-danger {
+      background: var(--error);
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #c0392b;
+    }
+
+    .status-message {
+      padding: 12px 16px;
+      border-radius: var(--border-radius);
+      font-size: 13px;
+      margin-top: 16px;
+      display: none;
+    }
+
+    .status-message.success {
+      background: rgba(46, 204, 113, 0.2);
+      border: 1px solid var(--success);
+      color: var(--success);
+      display: block;
+    }
+
+    .status-message.error {
+      background: rgba(231, 76, 60, 0.2);
+      border: 1px solid var(--error);
+      color: var(--error);
+      display: block;
+    }
+
+    .server-test {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border-radius: var(--border-radius);
+    }
+
+    .server-test-status {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+    }
+
+    .server-test-status.online {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .server-test-status.offline {
+      background: var(--error);
+    }
+
+    .server-test-text {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .current-values {
+      background: var(--bg-card);
+      border-radius: var(--border-radius);
+      padding: 16px;
+      margin-bottom: 20px;
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    .current-values code {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>
+        <span class="header-icon">🛡️</span>
+        DeepFake Detector Settings
+      </h1>
+      <p>Configure API server and extension preferences</p>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">🔌 API Server Configuration</h2>
+      
+      <div class="form-group">
+        <label for="api-url">API Base URL</label>
+        <input type="text" id="api-url" placeholder="http://localhost:5000">
+        <p class="form-help">The base URL where your Flask server is running. Default: http://localhost:5000</p>
+      </div>
+
+      <div class="server-test">
+        <div class="server-test-status" id="server-status"></div>
+        <span class="server-test-text" id="server-status-text">Click "Test Connection" to verify</span>
+      </div>
+
+      <div class="button-group">
+        <button class="btn btn-secondary" id="btn-test">Test Connection</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">⏱️ Timeout Settings</h2>
+      
+      <div class="form-group">
+        <label for="api-timeout">API Request Timeout (seconds)</label>
+        <input type="number" id="api-timeout" min="30" max="600" placeholder="300">
+        <p class="form-help">Maximum time to wait for video analysis (default: 300 seconds / 5 minutes)</p>
+      </div>
+
+      <div class="form-group">
+        <label for="health-interval">Health Check Interval (seconds)</label>
+        <input type="number" id="health-interval" min="10" max="300" placeholder="30">
+        <p class="form-help">How often to check if the server is online (default: 30 seconds)</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">💾 Actions</h2>
+      
+      <div class="button-group">
+        <button class="btn btn-primary" id="btn-save">Save Settings</button>
+        <button class="btn btn-danger" id="btn-reset">Reset to Defaults</button>
+      </div>
+
+      <div class="status-message" id="status-message"></div>
+    </div>
+
+    <div class="section">
+      <h2 class="section-title">📋 Current Configuration</h2>
+      <div class="current-values" id="current-values">Loading...</div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

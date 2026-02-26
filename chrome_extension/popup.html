@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=380, initial-scale=1.0">
+  <title>DeepFake Detector</title>
+  <style>
+    /* ========================================
+       CSS VARIABLES & RESET
+       ======================================== */
+    :root {
+      --bg-primary: #1a1a2e;
+      --bg-secondary: #16213e;
+      --bg-card: #0f3460;
+      --accent: #e94560;
+      --accent-light: #ff6b6b;
+      --success: #2ecc71;
+      --warning: #f1c40f;
+      --error: #e74c3c;
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0a0;
+      --text-muted: #6c757d;
+      --border-radius: 12px;
+      --transition: all 0.3s ease;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      width: 380px;
+      min-height: 400px;
+      overflow-x: hidden;
+    }
+
+    /* ========================================
+       HEADER
+       ======================================== */
+    .header {
+      background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-card) 100%);
+      padding: 20px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 5px;
+    }
+
+    .header-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .header-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* ========================================
+       MAIN CONTENT
+       ======================================== */
+    .main-content {
+      padding: 20px;
+    }
+
+    /* Result Card */
+    .result-card {
+      background: var(--bg-secondary);
+      border-radius: var(--border-radius);
+      padding: 24px;
+      text-align: center;
+      transition: var(--transition);
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* State Icons */
+    .state-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .state-text {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .state-description {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* Idle State */
+    .state-idle .state-icon { color: var(--text-secondary); }
+    .state-idle .state-text { color: var(--text-secondary); }
+
+    /* Loading State */
+    .state-loading .state-icon {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* Real State */
+    .state-real .result-card {
+      border: 2px solid var(--success);
+      background: linear-gradient(135deg, rgba(46,204,113,0.1) 0%, var(--bg-secondary) 100%);
+    }
+    .state-real .state-icon { color: var(--success); }
+    .state-real .state-text { color: var(--success); }
+
+    /* Fake State */
+    .state-fake .result-card {
+      border: 2px solid var(--error);
+      background: linear-gradient(135deg, rgba(231,76,60,0.1) 0%, var(--bg-secondary) 100%);
+    }
+    .state-fake .state-icon { color: var(--error); }
+    .state-fake .state-text { color: var(--error); }
+
+    /* Error State */
+    .state-error .result-card {
+      border: 2px solid var(--warning);
+    }
+    .state-error .state-icon { color: var(--warning); }
+
+    /* ========================================
+       CONFIDENCE BAR
+       ======================================== */
+    .confidence-section {
+      margin-top: 16px;
+      width: 100%;
+    }
+
+    .confidence-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .confidence-bar {
+      width: 100%;
+      height: 12px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.5s ease, background 0.3s ease;
+    }
+
+    .confidence-fill.real {
+      background: linear-gradient(90deg, var(--success), #27ae60);
+    }
+
+    .confidence-fill.fake {
+      background: linear-gradient(90deg, var(--error), #c0392b);
+    }
+
+    /* ========================================
+       DETAILS SECTION
+       ======================================== */
+    .details-section {
+      margin-top: 16px;
+      background: var(--bg-card);
+      border-radius: var(--border-radius);
+      padding: 16px;
+      display: none;
+    }
+
+    .details-section.visible {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .details-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text-primary);
+    }
+
+    .details-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 13px;
+    }
+
+    .details-row:last-child {
+      border-bottom: none;
+    }
+
+    .details-label {
+      color: var(--text-secondary);
+    }
+
+    .details-value {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* Frame Score Chart */
+    .chart-container {
+      margin-top: 12px;
+      height: 60px;
+      position: relative;
+    }
+
+    .chart-canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    /* Video URL */
+    .video-url {
+      margin-top: 12px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    /* ========================================
+       FOOTER
+       ======================================== */
+    .footer {
+      padding: 16px 20px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-reanalyze {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .btn-reanalyze:hover {
+      background: var(--accent-light);
+      transform: translateY(-1px);
+    }
+
+    .btn-reanalyze:disabled {
+      background: var(--text-muted);
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .server-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-dot.online {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .status-dot.offline {
+      background: var(--error);
+    }
+
+    .about-link {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+
+    .about-link:hover {
+      color: var(--accent);
+    }
+
+    .settings-link {
+      font-size: 14px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: color 0.2s ease, transform 0.2s ease;
+      display: inline-block;
+    }
+
+    .settings-link:hover {
+      color: var(--accent);
+      transform: rotate(90deg);
+    }
+
+    /* ========================================
+       UTILITIES
+       ======================================== */
+    .hidden {
+      display: none !important;
+    }
+
+    .pulse {
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="header-title">
+      <div class="header-icon">🛡️</div>
+      <h1>DeepFake Detector</h1>
+    </div>
+    <p class="header-subtitle">Powered by CNN • EfficientNetB4</p>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content" id="main-content">
+    <!-- Result Card -->
+    <div class="result-card" id="result-card">
+      <div class="state-icon" id="state-icon">🎬</div>
+      <div class="state-text" id="state-text">Ready to Analyze</div>
+      <div class="state-description" id="state-description">
+        Navigate to a YouTube video to analyze
+      </div>
+      
+      <!-- Confidence Bar (hidden by default) -->
+      <div class="confidence-section hidden" id="confidence-section">
+        <div class="confidence-label">
+          <span>Confidence</span>
+          <span id="confidence-value">0%</span>
+        </div>
+        <div class="confidence-bar">
+          <div class="confidence-fill" id="confidence-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Details Section (hidden by default) -->
+    <div class="details-section" id="details-section">
+      <div class="details-title">Analysis Details</div>
+      
+      <div class="details-row">
+        <span class="details-label">Frames Analyzed</span>
+        <span class="details-value" id="frames-count">-</span>
+      </div>
+      
+      <div class="details-row">
+        <span class="details-label">Processing Time</span>
+        <span class="details-value" id="processing-time">-</span>
+      </div>
+      
+      <div class="details-row">
+        <span class="details-label">FAKE Frames</span>
+        <span class="details-value" id="fake-frames">-</span>
+      </div>
+      
+      <div class="details-row">
+        <span class="details-label">REAL Frames</span>
+        <span class="details-value" id="real-frames">-</span>
+      </div>
+
+      <!-- Frame Score Distribution Chart -->
+      <div class="chart-container">
+        <canvas id="score-chart" class="chart-canvas"></canvas>
+        <div class="chart-label">Frame Score Distribution</div>
+      </div>
+
+      <!-- Video URL -->
+      <div class="video-url" id="video-url"></div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <button class="btn-reanalyze" id="btn-reanalyze" disabled>
+      Re-analyze
+    </button>
+    
+    <div class="footer-right">
+      <div class="server-status">
+        <div class="status-dot" id="server-status-dot"></div>
+        <span id="server-status-text">Checking...</span>
+      </div>
+      <a href="#" class="settings-link" id="settings-link" title="Settings">⚙️</a>
+      <a href="#" class="about-link" id="about-link">About</a>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
